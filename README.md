@@ -47,6 +47,12 @@ Rick Barrette (2026):
   Two role permissions: *View running timers* and *Stop other users' timers*, applied per project.
   A forgotten timer can be stopped at the time the person actually left; hours logged after that
   are taken off the entry, and the entry's comment notes who stopped it.
+- **Phone timer bar (December 2026):** on phones (and Redmine installed as a phone app, e.g. with
+  redmine_pwa) a running timer shows as a bar at the bottom left: the issue, the time counting up, and a
+  Stop button. Phones hide the account menu and window title, where the time shows on wider screens. The
+  time is read again whenever the page comes back into view, so a timer stopped or started on another
+  device (or stopped at closing time) shows straight away. `GET /stopwatch_timers/current` now also gives
+  `hours`, `stops_at`, `issue` and `project`; `POST /stopwatch_timers/stop_current` stops your own timer.
 
 ## Installation
 

@@ -16,3 +16,71 @@ table.stopwatch-running-timers .stopwatch-stop-form {
   color: #888;
   cursor: help;
 }
+
+/* Phone timer bar: the running timer, at the bottom left so it stays clear of buttons other plugins
+   dock at the bottom right (e.g. a chat bubble). Phones only; wider screens show the time in the
+   account menu and window title. */
+.stopwatch-bar { display: none; }
+@media screen and (max-width: 899px) {
+  .stopwatch-bar:not([hidden]) {
+    position: fixed;
+    z-index: 890;
+    inset-inline-start: 12px;
+    inset-block-end: calc(12px + env(safe-area-inset-bottom));
+    max-inline-size: calc(100vw - 100px);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px 6px 12px;
+    border-radius: 22px;
+    background: #212529;
+    color: #fff;
+    font-size: 14px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .3);
+  }
+  .stopwatch-bar-what {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-inline-size: 0;
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+  .stopwatch-bar-dot {
+    flex: none;
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 50%;
+    background: #ff6b6b;
+    animation: stopwatch-pulse 2s ease-in-out infinite;
+  }
+  .stopwatch-bar-label {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .stopwatch-bar-time {
+    flex: none;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+  }
+  .stopwatch-bar-stop {
+    flex: none;
+    min-block-size: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 16px;
+    background: #e03131;
+    color: #fff;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .stopwatch-bar-stop:disabled { opacity: .6; }
+  /* Room at the bottom so the bar doesn't cover the end of the page */
+  html.stopwatch-bar-shown body { padding-block-end: 64px; }
+  /* Redmine's menu slides the page aside; the bar would sit over it */
+  .flyout-is-active .stopwatch-bar { display: none !important; }
+}
+@keyframes stopwatch-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .stopwatch-bar-dot { animation: none; } }

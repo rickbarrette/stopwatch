@@ -1,10 +1,23 @@
+<% if User.current.logged? %>
+  <%# Phones only (stopwatch.css): shows the running timer, which phones and the installed app otherwise hide in the menu %>
+  <div id="stopwatch-bar" class="stopwatch-bar" role="status" hidden>
+    <a class="stopwatch-bar-what" href="#"><span class="stopwatch-bar-dot" aria-hidden="true"></span><span class="stopwatch-bar-label"></span></a>
+    <span class="stopwatch-bar-time"></span>
+    <button type="button" class="stopwatch-bar-stop"><%= l :label_stopwatch_stop_timer %></button>
+  </div>
+<% end %>
 <%= javascript_tag do %>
   window.stopwatch = window.initStopwatch({
     currentTimerUrl: '<%= j current_stopwatch_timers_url %>',
+    stopTimerUrl: '<%= j stop_current_stopwatch_timers_path %>',
+    issueUrl: '<%= j issue_path(id: 0) %>'.replace(/0$/, ''),
+    timeEntriesUrl: '<%= j time_entries_path(user_id: 'me') %>',
     hourFormat: '<%= j format_hours 0.0 %>',
     locales: {
       startTimer: '<%= j l :label_stopwatch_start %>',
-      stopTimer: '<%= j l :label_stopwatch_stop %>'
+      stopTimer: '<%= j l :label_stopwatch_stop %>',
+      running: '<%= j l :label_stopwatch_timer_running %>',
+      stopFailed: '<%= j l :text_stopwatch_stop_failed %>'
     },
   });
   <% if User.current.logged? %>

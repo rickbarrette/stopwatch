@@ -8,6 +8,8 @@ en:
   label_stopwatch_running_for: Running for
   label_stopwatch_entry_total: Entry total
   label_stopwatch_stop_timer: Stop
+  label_stopwatch_timer_running: Timer running
+  text_stopwatch_stop_failed: "The timer couldn't be stopped. Check your connection and try again."
   label_stopwatch_stopped_at: Stopped at
   label_stopwatch_unknown_start: unknown
   text_stopwatch_unknown_start: "Started before start times were recorded; it will show once the timer is restarted"

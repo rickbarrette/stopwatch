@@ -73,6 +73,13 @@ class StopwatchTimersController < StopwatchController
     render json: @timer.to_json
   end
 
+  # Stops the user's own timer, whatever it runs on (the phone timer bar's Stop). Needs no permission:
+  # anyone may stop their own clock. Answers with the timer, now stopped.
+  def stop_current
+    Stopwatch::StopTimer.new.call
+    render json: Stopwatch::Timer.new(User.current).to_json
+  end
+
   def update_form
     if id = params[:time_entry_id].presence
       @time_entry = TimeEntry.visible.find id

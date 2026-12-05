@@ -154,15 +154,36 @@ module Stopwatch
       h
     end
 
+    # What the page shows about the timer (see stopwatch.js). hours, stops_at and issue let the phone
+    # timer bar count up between checks and say what is being timed.
     def to_json
-      formatter = HourFormatter.new(time_spent)
+      spent = time_spent
+      formatter = HourFormatter.new(spent)
+      entry = time_entry
       {
         time_entry_id: time_entry_id,
         time_spent: formatter.format_hours,
         html_time_spent: formatter.html_hours,
+        hours: spent.round(4),
         running: running?,
-        issue_id: time_entry&.issue_id
+        stops_at: stops_at&.to_i,
+        issue_id: entry&.issue_id,
+        issue: issue_summary(entry),
+        project: entry&.project&.name
       }.to_json
+    end
+
+    # When the running timer will stop by itself: closing time or the maximum timer length, whichever
+    # comes first. nil when it isn't running or nothing will stop it.
+    def stops_at
+      return nil unless running?
+
+      times = [closes_at]
+      if (max = Stopwatch.max_timer_hours)
+        left = [max - data[:session_hours].to_f, 0].max
+        times << Time.at(data[:started_at].to_i) + (left * 1.hour)
+      end
+      times.compact.min
     end
 
     def save
@@ -180,6 +201,14 @@ module Stopwatch
 
     private
 
+    # The timed issue's number and subject, if the user can still see it
+    def issue_summary(entry)
+      issue = entry&.issue
+      return nil unless issue&.visible?(user)
+
+      { id: issue.id, subject: issue.subject }
+    end
+
     def data
       @data ||= (t = user.pref[:current_timer]) ? JSON.parse(t).symbolize_keys : {}
     end
@@ -188,6 +217,10 @@ module Stopwatch
     def locked
       pref = user.pref
       pref.save! if pref.new_record?
+      # Locking refuses a record with unsaved changes. Reading the preferences can mark them changed
+      # when their stored YAML was written differently (e.g. "1,5" vs '1,5' by an older Ruby), though
+      # nothing changed; the lock re-reads the row anyway, so start from the saved copy.
+      pref.reload if pref.has_changes_to_save?
       pref.with_lock do
         @data = nil
         yield
