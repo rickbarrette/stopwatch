@@ -7,6 +7,7 @@ module Stopwatch
     ::Issue.prepend Stopwatch::IssuePatch
     ::User.prepend Stopwatch::UserPatch
     Stopwatch::Hooks # just load it
+    Stopwatch::DocsHookListener
   end
 
   def self.settings

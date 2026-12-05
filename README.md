@@ -54,6 +54,10 @@ Add the plugin to your Redmine installation's `plugins` folder, run `bundle
 install` and restart Redmine. No database migrations necessary.
 
 
+## Staff guide
+
+The pages in `doc/` are shown in the wiki's staff guide when [redmine_qbo](https://github.com/rickbarrette/redmine_qbo) (2026.12.1 or later) is installed: they register through its `:qbo_docs` hook, with the timer settings they mention through `:qbo_doc_values`. Without redmine_qbo, nothing changes.
+
 ## License
 
 Copyright (C) 2020 [Jens Krämer](https://jkraemer.net)
