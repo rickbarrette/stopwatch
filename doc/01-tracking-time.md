@@ -21,3 +21,9 @@ You can also start or stop the timer on an entry by right-clicking it in Spent t
 ## Seeing what's running
 
 While a timer runs, its hours and minutes show next to **Log time**, at the front of the browser tab's title, and highlighted in time entry lists. The time is saved every minute, even with Redmine closed, so others see it on the issue as it grows.
+
+On a phone, a running timer shows as a bar at the bottom of every page: the issue, the time, and **Stop**. Tap the issue to open it. The bar catches up as soon as you come back to Redmine, so a timer started or stopped on another device shows right away.
+
+## Running out of time
+
+Running out of time warning: {{qbo_value(stopwatch.warn_percent)}}. It's for issues estimated over an hour, and counts everyone's time on the issue. When the warning is due, the phone bar turns amber with the percent used, then red once the estimate is passed. With notifications on, you also get one at each point.

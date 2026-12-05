@@ -3,6 +3,7 @@
   <div id="stopwatch-bar" class="stopwatch-bar" role="status" hidden>
     <a class="stopwatch-bar-what" href="#"><span class="stopwatch-bar-dot" aria-hidden="true"></span><span class="stopwatch-bar-label"></span></a>
     <span class="stopwatch-bar-time"></span>
+    <span class="stopwatch-bar-budget" hidden></span>
     <button type="button" class="stopwatch-bar-stop"><%= l :label_stopwatch_stop_timer %></button>
   </div>
 <% end %>
@@ -17,7 +18,8 @@
       startTimer: '<%= j l :label_stopwatch_start %>',
       stopTimer: '<%= j l :label_stopwatch_stop %>',
       running: '<%= j l :label_stopwatch_timer_running %>',
-      stopFailed: '<%= j l :text_stopwatch_stop_failed %>'
+      stopFailed: '<%= j l :text_stopwatch_stop_failed %>',
+      budget: '<%= j l :label_stopwatch_budget, percent: '%{percent}' %>'
     },
   });
   <% if User.current.logged? %>

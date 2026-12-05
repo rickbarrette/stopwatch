@@ -10,6 +10,7 @@ Redmine::Plugin.register :stopwatch do
     'default_activity' => 'always_ask',
     'highlighted_links' => '0',
     'max_timer_hours' => '10',
+    'overtime_reminder_hours' => '2',
   }, partial: 'stopwatch/settings'
 
   # Running timers page: see everyone's running timers, and stop one someone forgot. Both are role

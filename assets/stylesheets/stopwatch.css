@@ -77,6 +77,18 @@ table.stopwatch-running-timers .stopwatch-stop-form {
     cursor: pointer;
   }
   .stopwatch-bar-stop:disabled { opacity: .6; }
+  /* Running out of time on the issue / over its estimate */
+  .stopwatch-bar-budget {
+    flex: none;
+    padding: 1px 6px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: bold;
+  }
+  .stopwatch-bar-low { box-shadow: 0 0 0 2px #fab005, 0 4px 14px rgba(0, 0, 0, .3); }
+  .stopwatch-bar-low .stopwatch-bar-budget { background: #fab005; color: #212529; }
+  .stopwatch-bar-over { box-shadow: 0 0 0 2px #fa5252, 0 4px 14px rgba(0, 0, 0, .3); }
+  .stopwatch-bar-over .stopwatch-bar-budget { background: #fa5252; color: #fff; }
   /* Room at the bottom so the bar doesn't cover the end of the page */
   html.stopwatch-bar-shown body { padding-block-end: 64px; }
   /* Redmine's menu slides the page aside; the bar would sit over it */

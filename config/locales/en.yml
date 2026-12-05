@@ -24,6 +24,18 @@ en:
   permission_stop_running_timers: Stop other users' timers
   text_stopwatch_timer_capped: "[Timer stopped automatically at the %{hours} hour limit - please check these hours]"
   text_stopwatch_timer_closed: "[Timer stopped automatically at closing time (%{time})]"
+  text_stopwatch_push_stopped: Timer stopped
+  text_stopwatch_push_stopped_limit: "Your timer on %{what} stopped at the %{hours} hour limit. Please check the hours."
+  text_stopwatch_push_stopped_closing: "Your timer on %{what} stopped at closing time (%{time})."
+  text_stopwatch_push_stopped_by: "%{name} stopped your timer on %{what}."
+  text_stopwatch_push_heads_up: Timer stops soon
+  text_stopwatch_push_heads_up_body: "Your timer on %{what} stops by itself at %{time}."
+  text_stopwatch_push_overtime: Timer still running
+  text_stopwatch_push_overtime_body: "Your overtime timer on %{what} has run %{hours} hours. Still working?"
+  text_stopwatch_push_low: "Running out of time on #%{id}"
+  text_stopwatch_push_over: "Over the estimate on #%{id}"
+  text_stopwatch_push_budget_body: "%{subject}: %{spent} of %{estimated} used (%{percent}%)."
+  label_stopwatch_budget: "%{percent}% of the estimate used"
   stopwatch:
     settings:
       label_always_ask: 'Always ask'
@@ -34,6 +46,10 @@ en:
       label_stop_time: "Closing time"
       text_stop_time: "Timers started before this time stop at it (in each user's time zone, or the server's for users without one), so no time is logged after closing; the entry's comment notes it. Timers started after closing (overtime) keep running, up to the maximum timer length. Leave blank for no closing time."
       label_system: 'Use system default'
+      label_warn_percent: "Running out of time warning"
+      text_warn_percent: "Warn when this much of an issue's estimated time is used, for issues estimated over 1 hour (everyone's time on the issue counts). The phone timer bar turns amber, and people with notifications on get a push, then another once the estimate is passed. Blank for off."
+      label_overtime_reminder_hours: "Overtime reminder (hours)"
+      text_overtime_reminder_hours: "A timer started after closing time sends a push notification once it has run this long, in case it was forgotten. Needs a closing time. Blank or 0 for none."
   stopwatch_timers:
     entries_list:
       button_stop: Stop

@@ -53,6 +53,16 @@ Rick Barrette (2026):
   time is read again whenever the page comes back into view, so a timer stopped or started on another
   device (or stopped at closing time) shows straight away. `GET /stopwatch_timers/current` now also gives
   `hours`, `stops_at`, `issue` and `project`; `POST /stopwatch_timers/stop_current` stops your own timer.
+- **Push notifications (December 2026):** with [redmine_pwa](https://github.com/rickbarrette/redmine_pwa)
+  installed and notifications turned on, timer owners are told 15 minutes before closing time or the
+  maximum length stops their timer, when it has stopped, when someone stops it from Running timers, and
+  when an overtime timer (started after closing) is still running after the *Overtime reminder* (default
+  2 hours). Sent through redmine_pwa's `:pwa_push` hook only: without it nothing happens, and stopwatch
+  doesn't depend on it.
+- **Running out of time warning (December 2026):** an optional setting (percent of the estimate, blank
+  for off). For issues estimated over an hour, once that much of the estimate is used (everyone's time on
+  the issue), the phone timer bar turns amber with the percent, then red past the estimate, and a push
+  goes at each point.
 
 ## Installation
 

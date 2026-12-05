@@ -11,7 +11,9 @@ module Stopwatch
       hour, minute = Stopwatch.stop_time
       { 'stopwatch.start' => start_text,
         'stopwatch.max_hours' => hours ? "#{hours % 1 == 0 ? hours.to_i : hours} hours" : 'no limit',
-        'stopwatch.closing_time' => hour ? Time.utc(2000, 1, 1, hour, minute).strftime('%-l:%M %p') : 'none' }
+        'stopwatch.closing_time' => hour ? Time.utc(2000, 1, 1, hour, minute).strftime('%-l:%M %p') : 'none',
+        'stopwatch.warn_percent' => (warn = Stopwatch.warn_percent) ? "at #{warn.round}% of the estimate" : 'off',
+        'stopwatch.overtime_hours' => (over = Stopwatch.overtime_reminder_hours) ? "#{over % 1 == 0 ? over.to_i : over} hours" : 'never (turned off)' }
     end
 
     private

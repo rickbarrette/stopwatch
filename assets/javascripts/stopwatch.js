@@ -91,6 +91,18 @@ window.initStopwatch = function(config){
     what.setAttribute('href', href);
     what.setAttribute('title', label);
     bar.querySelector('.stopwatch-bar-time').textContent = spentTime || '';
+
+    // Running out of time on the issue (amber) or over its estimate (red), when that warning is on
+    var budget = current.budget;
+    var state = budget && budget.state;
+    bar.classList.toggle('stopwatch-bar-low', state === 'low');
+    bar.classList.toggle('stopwatch-bar-over', state === 'over');
+    var badge = bar.querySelector('.stopwatch-bar-budget');
+    if (badge) {
+      badge.hidden = !state;
+      badge.textContent = state ? budget.percent + '%' : '';
+      badge.title = state ? locales.budget.replace('%{percent}', budget.percent) : '';
+    }
   };
 
   // Redraws the time shown everywhere from the local count

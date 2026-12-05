@@ -8,6 +8,7 @@ module Stopwatch
   #   session_hours  - hours already added since the timer was started, for the maximum timer length
   #   tick_token     - identifies this start's chain of server-side saves (StopwatchTimerTickJob)
   #   session_started_at - when the timer was started (started_at moves forward with every save)
+  #   notified       - push notifications already sent for this run (Stopwatch::Notices)
   class Timer
     class HourFormatter
       include ApplicationHelper
@@ -46,6 +47,7 @@ module Stopwatch
         data[:time_entry_id] = time_entry&.id
         data[:tick_token] = token
         data[:session_started_at] = data[:started_at]
+        data[:notified] = []
         save
       end
       # Keep saving the time on the server every minute while it runs
@@ -81,6 +83,7 @@ module Stopwatch
         end
 
         if entry && by && by != user
+          Notices.stopped_by(user, by, entry)
           # The user's time zone, or the server's local time for a user without one (as Redmine shows times)
           note = I18n.t(:text_stopwatch_timer_stopped_by, name: by.name,
                         time: user.convert_time_to_user_timezone(stopped_at).strftime('%Y-%m-%d %H:%M'))
@@ -108,11 +111,29 @@ module Stopwatch
     # at the same moment (e.g. two open tabs) can't add the same time twice. Once a timer reaches the
     # maximum timer length it is stopped at the limit and the entry's comment says so.
     def update(stop: false)
-      locked do
+      stopped = locked do
         if running?
           apply_elapsed_time(stop: stop)
           save
+          @auto_stopped
         end
+      end
+      Notices.auto_stopped(user, time_entry, stopped) if stopped
+    end
+
+    # Records push notifications as sent for this run. Returns the keys not sent before (none once the timer
+    # has stopped), so each goes once even with several processes checking.
+    def mark_notices(keys)
+      locked do
+        next [] unless running?
+
+        sent = Array(data[:notified])
+        fresh = keys - sent
+        if fresh.any?
+          data[:notified] = sent + fresh
+          save
+        end
+        fresh
       end
     end
 
@@ -169,7 +190,8 @@ module Stopwatch
         stops_at: stops_at&.to_i,
         issue_id: entry&.issue_id,
         issue: issue_summary(entry),
-        project: entry&.project&.name
+        project: entry&.project&.name,
+        budget: budget_summary(entry)
       }.to_json
     end
 
@@ -209,6 +231,16 @@ module Stopwatch
       { id: issue.id, subject: issue.subject }
     end
 
+    # How much of the timed issue's estimate is used, when the running-out-of-time warning is on: the phone timer
+    # bar turns amber (low) or red (over)
+    def budget_summary(entry)
+      issue = entry&.issue
+      running = unsaved_hours
+      return nil unless running? && issue&.visible?(user) && (percent = Notices.budget_percent(issue, running))
+
+      { percent: percent.round, state: Notices.budget_state(issue, running) }
+    end
+
     def data
       @data ||= (t = user.pref[:current_timer]) ? JSON.parse(t).symbolize_keys : {}
     end
@@ -243,6 +275,7 @@ module Stopwatch
       hours = unsaved_hours
       capped = over_limit?
       closed = !capped && past_closing?
+      @auto_stopped = capped ? :limit : (closed ? :closing : nil)
       entry = time_entry
 
       if entry && (hours.positive? || capped || closed)

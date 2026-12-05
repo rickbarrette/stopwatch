@@ -20,9 +20,14 @@ class StopwatchDocsTest < ActiveSupport::TestCase
       assert_equal 'asks for the activity and a comment first', values['stopwatch.start']
       assert_equal '8 hours', values['stopwatch.max_hours']
       assert_equal '5:30 PM', values['stopwatch.closing_time']
+      assert_equal 'off', values['stopwatch.warn_percent']
+      assert_equal '2 hours', values['stopwatch.overtime_hours']
     end
-    with_settings plugin_stopwatch: { 'default_activity' => 'system', 'max_timer_hours' => '0', 'stop_time' => '' } do
+    with_settings plugin_stopwatch: { 'default_activity' => 'system', 'max_timer_hours' => '0', 'stop_time' => '',
+                                      'warn_percent' => '80', 'overtime_reminder_hours' => '' } do
       values = listener.qbo_doc_values
+      assert_equal 'at 80% of the estimate', values['stopwatch.warn_percent']
+      assert_equal 'never (turned off)', values['stopwatch.overtime_hours']
       assert_equal "starts right away with the project's default activity", values['stopwatch.start']
       assert_equal 'no limit', values['stopwatch.max_hours']
       assert_equal 'none', values['stopwatch.closing_time']

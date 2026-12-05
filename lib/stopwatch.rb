@@ -81,4 +81,19 @@ module Stopwatch
   def self.highlighted_links
     settings['highlighted_links'].to_s == '1'
   end
+
+  # Running out of time: warn when this percent of an issue's estimate is used (issues estimated over an hour),
+  # or nil when off (the default)
+  def self.warn_percent
+    value = settings['warn_percent'].to_s.strip.tr(',', '.').to_f
+    value.positive? ? value.clamp(1, 99) : nil
+  end
+
+  # A timer started after closing time (overtime) gets a reminder once it has run this many hours; nil for none
+  def self.overtime_reminder_hours
+    value = settings['overtime_reminder_hours']
+    return 2.0 if value.nil? # setting never saved: use the default
+    hours = value.to_s.strip.tr(',', '.').to_f
+    hours.positive? ? hours : nil
+  end
 end
