@@ -205,16 +205,89 @@ window.initStopwatch = function(config){
     });
   });
 
+  // The issue page's Spent time, live: counts up while timers run on the issue (anyone's), from what the server
+  // says (every minute while a timer runs, every few minutes otherwise, and when the page comes back into view)
+  var liveSpent = (function(){
+    var holder = document.getElementById('stopwatch-live-spent');
+    if (!holder) return null;
+    var url = holder.getAttribute('data-url');
+    var st = JSON.parse(holder.getAttribute('data-state') || '{}');
+    var at = Date.now();
+    var html = null;
+    var poll = null;
+
+    var escape = function(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+    // Replaces the hours "from" (a whole number, not part of a longer one) at or after position start
+    var replaceHours = function(str, from, to, start){
+      var re = new RegExp('(?<![\\d.,:])' + escape(from) + '(?!\\d)', 'g');
+      re.lastIndex = start;
+      var m = re.exec(str);
+      if (!m) return { str: str, pos: start };
+      return { str: str.slice(0, m.index) + to + str.slice(m.index + from.length), pos: m.index + to.length };
+    };
+
+    var draw = function(){
+      if (!html) return;
+      var h = Math.max(Date.now() - at, 0) / 3600000;
+      var spent = st.spent + st.spent_rate * h;
+      var total = st.total + st.total_rate * h;
+      // Redmine shows one figure, or the issue's own and the total with subtasks
+      var r = { str: html, pos: 0 };
+      if (st.spent > 0) r = replaceHours(r.str, formatHours(st.spent), formatHours(spent), 0);
+      if (st.total !== st.spent) r = replaceHours(r.str, formatHours(st.total), formatHours(total), r.pos);
+      var row = document.querySelector('div.issue .attributes .spent-time');
+      if (row) {
+        row.outerHTML = r.str;
+      } else {
+        // No time on the issue when the page was drawn, so no Spent time row yet
+        var column = document.querySelector('div.issue .attributes .splitcontentright');
+        if (column) column.insertAdjacentHTML('beforeend', r.str);
+      }
+    };
+
+    var refresh = function(){
+      window.clearTimeout(poll);
+      $.ajax(url, {
+        type: 'GET',
+        cache: false,
+        contentType: 'application/octet-stream', // no ajax indicator
+        success: function(data){
+          st = data;
+          at = Date.now();
+          html = data.html;
+          draw();
+        },
+        complete: function(){
+          if (document.visibilityState === 'visible') poll = window.setTimeout(refresh, st.total_rate > 0 ? POLL_MS : 3 * POLL_MS);
+        }
+      });
+    };
+
+    window.setInterval(function(){ if (st.total_rate > 0) draw(); }, TICK_MS);
+    document.addEventListener('visibilitychange', function(){
+      if (document.visibilityState === 'visible') refresh();
+    });
+    if (st.total_rate > 0) refresh(); else poll = window.setTimeout(refresh, 3 * POLL_MS);
+    return { refresh: refresh };
+  })();
+
+  // A timer started or stopped from this page: show its effect on Spent time at once
+  var spentChanged = function(){
+    if (liveSpent) window.setTimeout(liveSpent.refresh, 300);
+  };
+
   return({
     highlightRunningTimer: highlightRunningTimer,
     refresh: refresh,
     timerStopped: function(){
       highlightRunningTimer();
+      spentChanged();
       // no running timer -> all links will start a timer
       fixIssueLinks(null);
     },
     timerStarted: function(data){
       highlightRunningTimer(data);
+      spentChanged();
       // all links will start a timer, except the one for the current issue, which has to be turned
       // into a stop link
       if(data.running && data.issue_id) {

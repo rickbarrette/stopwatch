@@ -22,6 +22,8 @@ You can also start or stop the timer on an entry by right-clicking it in Spent t
 
 While a timer runs, its hours and minutes show next to **Log time**, at the front of the browser tab's title, and highlighted in time entry lists. The time is saved every minute, even with Redmine closed, so others see it on the issue as it grows.
 
+An issue's **Spent time** counts up while anyone's timer runs on it, yours or someone else's, without reloading the page. Time on subtasks counts in the total. You need permission to see spent time.
+
 On a phone, a running timer shows as a bar at the bottom of every page: the issue, the time, and **Stop**. Tap the issue to open it. The bar catches up as soon as you come back to Redmine, so a timer started or stopped on another device shows right away.
 
 ## Running out of time

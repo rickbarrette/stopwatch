@@ -69,6 +69,10 @@ Rick Barrette (2026):
   it, and the bar shows "+1". The issue's assignee (each member, for a group) is told once per job when
   it's running out of time and when it goes over, unless they're timing it themselves; raising the
   estimate warns them again.
+- **Live spent time (December 2026):** an issue's Spent time counts up on the page while anyone's
+  timer runs on it (subtasks' timers count in the total), and the row appears if the issue had no time
+  yet. The page counts locally, checks every minute while a timer runs (every few minutes otherwise and on
+  coming back into view), and shows Redmine's own Spent time markup. Needs *View spent time*.
 
 ## Installation
 

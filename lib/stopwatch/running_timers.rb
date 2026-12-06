@@ -34,6 +34,11 @@ module Stopwatch
 
     # The timers running on an issue (on time entries for it), except the given user's
     def self.on_issue(issue, except: nil)
+      on_issues([issue.id], except: except)
+    end
+
+    # The timers running on any of these issues, except the given user's
+    def self.on_issues(issue_ids, except: nil)
       prefs = UserPreference.where('others LIKE ?', '%current_timer%')
       prefs = prefs.where.not(user_id: except.id) if except
       timers = prefs.includes(:user).filter_map do |pref|
@@ -42,7 +47,7 @@ module Stopwatch
         timer = Timer.new(pref.user)
         timer if timer.running? && timer.time_entry_id
       end
-      on_it = TimeEntry.where(id: timers.map(&:time_entry_id), issue_id: issue.id).pluck(:id)
+      on_it = TimeEntry.where(id: timers.map(&:time_entry_id), issue_id: issue_ids).pluck(:id)
       timers.select { |t| on_it.include?(t.time_entry_id) }
     end
 
