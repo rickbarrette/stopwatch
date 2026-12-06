@@ -35,7 +35,8 @@ Rick Barrette (2026):
     stops at closing time, so no time is logged after it, and the entry's comment says so. A timer
     started after closing is overtime and keeps running, up to the maximum timer length. Blank for none.
   - Running timers are saved every minute on the server (a background job), so issues show the time
-    live even with no browser open; open tabs keep saving too. Saves lock the timer, so several tabs
+    live even with no browser open; open tabs keep saving too. If Redmine restarted and those saves
+    were lost, the next open tab starts them again. Saves lock the timer, so several tabs
     can't add the same time twice.
   - Closing an issue stops any timer running on it first, so the logged time is final (e.g. before
     billing). Deleting a time entry only stops the timer if it runs on that entry.
@@ -57,7 +58,8 @@ Rick Barrette (2026):
   installed and notifications turned on, timer owners are told 15 minutes before closing time or the
   maximum length stops their timer, when it has stopped, when someone stops it from Running timers, and
   when an overtime timer (started after closing) is still running after the *Overtime reminder* (default
-  2 hours). Sent through redmine_pwa's `:pwa_push` hook only: without it nothing happens, and stopwatch
+  2 hours). Each goes on the second it's due (scheduled ahead, with the once-a-minute check as a backup),
+  and is dropped rather than shown late if the phone can't get it in time. Sent through redmine_pwa's `:pwa_push` hook only: without it nothing happens, and stopwatch
   doesn't depend on it.
 - **Running out of time warning (December 2026):** an optional setting (percent of the estimate, blank
   for off). For issues estimated over an hour, once that much of the estimate is used (everyone's time on

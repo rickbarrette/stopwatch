@@ -48,10 +48,12 @@ module Stopwatch
         data[:tick_token] = token
         data[:session_started_at] = data[:started_at]
         data[:notified] = []
+        data[:ticked_at] = Time.now.to_i
         save
       end
-      # Keep saving the time on the server every minute while it runs
+      # Keep saving the time on the server every minute while it runs, and send notices due before the first save
       StopwatchTimerTickJob.schedule(user.id, token)
+      StopwatchNoticeJob.schedule_upcoming(self)
     end
 
     def stop
@@ -141,6 +143,42 @@ module Stopwatch
       data[:tick_token]
     end
 
+    # Push notices already sent for this run (Stopwatch::Notices)
+    def notices_sent
+      Array(data[:notified])
+    end
+
+    # The server-side saves (StopwatchTimerTickJob) note when they last ran. Pending jobs are lost when Redmine
+    # restarts with the in-process job runner, so a page asking for the timer (an open tab checks every minute)
+    # starts them again when they haven't run for a while. The new token stops any chain still alive.
+    STALE_TICKS = 3.minutes
+
+    def ticked!
+      locked do
+        next unless running?
+
+        data[:ticked_at] = Time.now.to_i
+        save
+      end
+    end
+
+    def ensure_ticking
+      return unless running? && (data[:ticked_at].nil? || Time.at(data[:ticked_at].to_i) < STALE_TICKS.ago)
+
+      token = SecureRandom.hex(8)
+      revived = locked do
+        next false unless running? && (data[:ticked_at].nil? || Time.at(data[:ticked_at].to_i) < STALE_TICKS.ago)
+
+        data[:tick_token] = token
+        data[:ticked_at] = Time.now.to_i
+        save
+      end
+      return unless revived
+
+      Rails.logger.info "[Stopwatch] Server-side saves restarted for user ##{user.id}'s timer"
+      StopwatchTimerTickJob.schedule(user.id, token)
+    end
+
     # When this timer stops for closing time: closing time on the day it was started, if it was started
     # before then. A timer started after closing (overtime) has none; the maximum length still applies.
     def closes_at
@@ -221,6 +259,18 @@ module Stopwatch
       TimeEntry.find_by_id(time_entry_id)
     end
 
+    # Running time not yet saved into the entry, limited by the maximum timer length and by closing time
+    def unsaved_hours
+      hours = runtime_hours || 0
+      max = Stopwatch.max_timer_hours
+      hours = [hours, [max - data[:session_hours].to_f, 0].max].min if max
+      closing = closes_at
+      if closing && data[:started_at]
+        hours = [hours, [(closing.to_i - data[:started_at].to_i).to_f / 1.hour, 0].max].min
+      end
+      hours
+    end
+
     private
 
     # The timed issue's number and subject, if the user can still see it
@@ -259,17 +309,6 @@ module Stopwatch
       end
     end
 
-    # Running time not yet saved into the entry, limited by the maximum timer length and by closing time
-    def unsaved_hours
-      hours = runtime_hours || 0
-      max = Stopwatch.max_timer_hours
-      hours = [hours, [max - data[:session_hours].to_f, 0].max].min if max
-      closing = closes_at
-      if closing && data[:started_at]
-        hours = [hours, [(closing.to_i - data[:started_at].to_i).to_f / 1.hour, 0].max].min
-      end
-      hours
-    end
 
     def apply_elapsed_time(stop:)
       hours = unsaved_hours

@@ -24,7 +24,11 @@ class StopwatchTimerTickJob < ActiveJob::Base
 
     timer.update
     Stopwatch::Notices.check(timer)
-    self.class.schedule(user_id, token) if timer.running? && timer.tick_token == token
+    return unless timer.running? && timer.tick_token == token
+
+    timer.ticked!
+    StopwatchNoticeJob.schedule_upcoming(timer)
+    self.class.schedule(user_id, token)
   rescue StandardError => e
     Rails.logger.error "[Stopwatch] Timer tick failed for user ##{user_id}: #{e.class}: #{e.message}"
   end

@@ -9,8 +9,37 @@ module Stopwatch
     HEADS_UP = 15.minutes
     # Running out of time only for issues estimated over this many hours
     MIN_ESTIMATE = 1.0
+    # How long each kind may take to reach a phone before it's dropped rather than shown late
+    TTL = { 'heads-up' => 10.minutes, 'budget' => 30.minutes, 'overtime' => 1.hour, 'stopped' => 2.hours }.freeze
 
-    # Called every minute for a running timer (StopwatchTimerTickJob)
+    # When each notice still to come for this run is due, as { key => Time }, so StopwatchTimerTickJob can send
+    # it on the second instead of at its next once-a-minute check. Times move (others log time on the issue),
+    # so only the ones due before the next check are scheduled.
+    def self.upcoming(timer)
+      return {} unless timer.running?
+
+      now = Time.now
+      times = {}
+      if (stops = timer.stops_at)
+        times['heads_up'] = stops - HEADS_UP
+        times['stop'] = stops # the stop itself (and its notice) happens on the next save after this
+      end
+      after = Stopwatch.overtime_reminder_hours
+      if after && Stopwatch.stop_time && timer.closes_at.nil? && timer.session_started_at
+        times['overtime'] = timer.session_started_at + after.hours
+      end
+      issue = timer.time_entry&.issue
+      if budget_percent(issue)
+        spent = issue.spent_hours.to_f + timer.unsaved_hours
+        estimated = issue.estimated_hours.to_f
+        times["low-#{issue.id}"] = now + ((estimated * Stopwatch.warn_percent / 100) - spent).hours
+        times["over-#{issue.id}"] = now + (estimated - spent).hours
+      end
+      sent = timer.notices_sent
+      times.reject { |key, time| sent.include?(key) || time <= now }
+    end
+
+    # Called every minute for a running timer, and at the moment a notice is due (StopwatchTimerTickJob)
     def self.check(timer)
       return unless timer.running?
 
@@ -105,7 +134,8 @@ module Stopwatch
     def self.push(user, tag, title, entry, body:)
       ::I18n.with_locale(locale_for(user)) do
         Redmine::Hook.call_hook(:pwa_push, user: user, title: translate(title), body: translate(body),
-                                           url: url_for(entry), tag: "stopwatch-#{tag}")
+                                           url: url_for(entry), tag: "stopwatch-#{tag}",
+                                           ttl: TTL[tag.sub(/-\d+\z/, '')]&.to_i)
       end
     rescue StandardError => e
       Rails.logger.error "[Stopwatch] Push for user ##{user&.id} failed: #{e.class}: #{e.message}"

@@ -98,6 +98,7 @@ class StopwatchTimersController < StopwatchController
   def find_timer
     @timer = Stopwatch::Timer.new User.current
     @timer.update
+    @timer.ensure_ticking
   end
 
   def find_time_entry

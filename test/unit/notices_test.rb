@@ -13,7 +13,7 @@ class NoticesTest < ActiveSupport::TestCase
     self.pushes = []
 
     def pwa_push(context)
-      self.class.pushes << context.slice(:user, :title, :body, :url, :tag)
+      self.class.pushes << context.slice(:user, :title, :body, :url, :tag, :ttl)
       nil
     end
   end
@@ -174,4 +174,75 @@ class NoticesTest < ActiveSupport::TestCase
     StopwatchTimerTickJob.perform_now(@user.id, timer.tick_token)
     assert_equal ["stopwatch-budget-#{@issue.id}"], tags
   end
+
+  test "pushes say how long they may take to arrive before they're dropped" do
+    start(ago: 70.minutes)
+    tick
+    timer.stop_for(by: User.find(1))
+    assert_equal [30.minutes.to_i, 2.hours.to_i], Catcher.pushes.map { |p| p[:ttl] }
+  end
+
+  test "upcoming notices: when each one is due" do
+    travel_to Time.now.change(usec: 0) do
+      start(ago: 30.minutes) # 0.5 + 0.5 of 2 hours: 80% at 1.6 h, over at 2 h
+      upcoming = Stopwatch::Notices.upcoming(timer)
+      assert_in_delta 36.minutes.from_now, upcoming["low-#{@issue.id}"], 2
+      assert_in_delta 60.minutes.from_now, upcoming["over-#{@issue.id}"], 2
+      assert_in_delta 9.5.hours.from_now - 15.minutes, upcoming['heads_up'], 2
+      assert_in_delta 9.5.hours.from_now, upcoming['stop'], 2
+    end
+  end
+
+  test "a notice due before the next check is scheduled for its second" do
+    start(ago: 65.minutes + 30.seconds) # 0.5 h saved + 1.09 h: 80% (1.6 h) is 30 seconds away
+    clear_enqueued_jobs
+    StopwatchNoticeJob.schedule_upcoming(timer)
+    jobs = enqueued_jobs.select { |j| j['job_class'] == 'StopwatchNoticeJob' }
+    assert_equal 1, jobs.size
+    assert_in_delta 31.seconds.from_now.to_f, jobs.first['scheduled_at'].then { |t| t.is_a?(String) ? Time.parse(t).to_f : t.to_f }, 3
+  end
+
+  test "the scheduled job sends the notice on time, once" do
+    start(ago: 66.minutes + 1.second)
+    StopwatchNoticeJob.perform_now(@user.id, timer.tick_token)
+    StopwatchNoticeJob.perform_now(@user.id, timer.tick_token)
+    assert_equal ["stopwatch-budget-#{@issue.id}"], tags
+  end
+
+  test "a scheduled job from an earlier run does nothing" do
+    start(ago: 66.minutes + 1.second)
+    old_token = timer.tick_token
+    start(ago: 66.minutes + 1.second)
+    Catcher.pushes = []
+    StopwatchNoticeJob.perform_now(@user.id, old_token)
+    assert_empty Catcher.pushes
+  end
+
+  test "the per-minute saves start again when they stopped (e.g. after a restart)" do
+    start(ago: 10.minutes)
+    t = timer
+    t.ensure_ticking
+    assert_no_enqueued_jobs(only: StopwatchTimerTickJob) { timer.ensure_ticking }
+    data = t.send(:data)
+    data[:ticked_at] = 5.minutes.ago.to_i
+    t.save
+    old_token = timer.tick_token
+    assert_enqueued_with(job: StopwatchTimerTickJob) { timer.ensure_ticking }
+    assert_not_equal old_token, timer.tick_token, 'a chain still alive stops'
+  end
+
+  test "an open page asking for the timer restarts lost saves" do
+    start(ago: 10.minutes)
+    t = timer
+    data = t.send(:data)
+    data[:ticked_at] = nil
+    t.save
+    controller = StopwatchTimersController.new
+    User.current = User.find(@user.id)
+    controller.send(:find_timer)
+    assert Time.at(timer.send(:data)[:ticked_at]) > 1.minute.ago
+  ensure
+    User.current = nil
+  end
 end
+
