@@ -35,6 +35,10 @@ en:
   text_stopwatch_push_low: "Running out of time on #%{id}"
   text_stopwatch_push_over: "Over the estimate on #%{id}"
   text_stopwatch_push_budget_body: "%{subject}: %{spent} of %{estimated} used (%{percent}%)."
+  text_stopwatch_push_budget_others: "On it: %{names}."
+  text_stopwatch_push_job_low: "Job running out of time: #%{id}"
+  text_stopwatch_push_job_over: "Job over the estimate: #%{id}"
+  label_stopwatch_others: "Also on this job: %{names}"
   label_stopwatch_budget: "%{percent}% of the estimate used"
   stopwatch:
     settings:

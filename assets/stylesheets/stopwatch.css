@@ -85,6 +85,14 @@ table.stopwatch-running-timers .stopwatch-stop-form {
     font-size: 12px;
     font-weight: bold;
   }
+  .stopwatch-bar-others {
+    flex: none;
+    padding: 1px 6px;
+    border-radius: 9px;
+    background: #495057;
+    font-size: 12px;
+    font-weight: bold;
+  }
   .stopwatch-bar-low { box-shadow: 0 0 0 2px #fab005, 0 4px 14px rgba(0, 0, 0, .3); }
   .stopwatch-bar-low .stopwatch-bar-budget { background: #fab005; color: #212529; }
   .stopwatch-bar-over { box-shadow: 0 0 0 2px #fa5252, 0 4px 14px rgba(0, 0, 0, .3); }

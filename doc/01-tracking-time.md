@@ -27,3 +27,5 @@ On a phone, a running timer shows as a bar at the bottom of every page: the issu
 ## Running out of time
 
 Running out of time warning: {{qbo_value(stopwatch.warn_percent)}}. It's for issues estimated over an hour, and counts everyone's time on the issue. When the warning is due, the phone bar turns amber with the percent used, then red once the estimate is passed. With notifications on, you also get one at each point.
+
+When several people are on the same job, everyone's time counts, including timers still running. Each of you gets the warning and is told who else is on it, and the bar shows **+1** (hold it to see who). The person the issue is assigned to is told once when the job is running out of time and again when it goes over, unless they're working on it themselves.

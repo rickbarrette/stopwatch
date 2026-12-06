@@ -10,7 +10,7 @@ module Stopwatch
     # Running out of time only for issues estimated over this many hours
     MIN_ESTIMATE = 1.0
     # How long each kind may take to reach a phone before it's dropped rather than shown late
-    TTL = { 'heads-up' => 10.minutes, 'budget' => 30.minutes, 'overtime' => 1.hour, 'stopped' => 2.hours }.freeze
+    TTL = { 'heads-up' => 10.minutes, 'budget' => 30.minutes, 'overtime' => 1.hour, 'stopped' => 2.hours, 'job' => 1.hour }.freeze
 
     # When each notice still to come for this run is due, as { key => Time }, so StopwatchTimerTickJob can send
     # it on the second instead of at its next once-a-minute check. Times move (others log time on the issue),
@@ -28,12 +28,10 @@ module Stopwatch
       if after && Stopwatch.stop_time && timer.closes_at.nil? && timer.session_started_at
         times['overtime'] = timer.session_started_at + after.hours
       end
-      issue = timer.time_entry&.issue
-      if budget_percent(issue)
-        spent = issue.spent_hours.to_f + timer.unsaved_hours
-        estimated = issue.estimated_hours.to_f
-        times["low-#{issue.id}"] = now + ((estimated * Stopwatch.warn_percent / 100) - spent).hours
-        times["over-#{issue.id}"] = now + (estimated - spent).hours
+      if (budget = JobBudget.for(timer))
+        # Everyone timing the job uses it up: two people get there twice as fast
+        times["low-#{budget.issue.id}"] = budget.reaches(Stopwatch.warn_percent, now)
+        times["over-#{budget.issue.id}"] = budget.reaches(100, now)
       end
       sent = timer.notices_sent
       times.reject { |key, time| sent.include?(key) || time <= now }
@@ -47,7 +45,7 @@ module Stopwatch
       due = {}
       add_heads_up(due, timer, entry)
       add_overtime(due, timer, entry)
-      add_budget(due, entry)
+      add_budget(due, timer, entry)
       return if due.empty?
 
       timer.mark_notices(due.keys).each { |key| due[key].call }
@@ -68,27 +66,6 @@ module Stopwatch
     def self.stopped_by(user, by, entry)
       push(user, 'stopped', :text_stopwatch_push_stopped, entry,
            body: [:text_stopwatch_push_stopped_by, { name: by.name, what: what(entry) }])
-    end
-
-    # Running out of time, or over the estimate, for the issue being timed: :low, :over or nil.
-    # running: hours of the timer not yet saved into the entry.
-    def self.budget_state(issue, running = 0)
-      percent = budget_percent(issue, running)
-      return nil unless percent
-
-      if percent >= 100 then :over
-      elsif percent >= Stopwatch.warn_percent then :low
-      end
-    end
-
-    # Percent of the issue's estimate used, when the warning is on and the issue is estimated over an hour
-    def self.budget_percent(issue, running = 0)
-      return nil unless issue && Stopwatch.warn_percent
-
-      estimated = issue.estimated_hours.to_f
-      return nil unless estimated > MIN_ESTIMATE
-
-      (issue.spent_hours.to_f + running) * 100 / estimated
     end
 
     def self.add_heads_up(due, timer, entry)
@@ -115,33 +92,82 @@ module Stopwatch
       }
     end
 
-    def self.add_budget(due, entry)
-      issue = entry&.issue
-      state = budget_state(issue)
+    def self.add_budget(due, timer, entry)
+      budget = JobBudget.for(timer)
+      state = budget&.state
       return unless state
 
-      user = entry.user
-      key = "#{state}-#{issue.id}"
+      issue = budget.issue
+      user = timer.user
       title = state == :over ? :text_stopwatch_push_over : :text_stopwatch_push_low
-      args = { id: issue.id, subject: issue.subject, spent: hours_text(issue.spent_hours),
-               estimated: hours_text(issue.estimated_hours), percent: budget_percent(issue).round }
-      due[key] = -> { push(user, "budget-#{issue.id}", [title, { id: issue.id }], entry, body: [:text_stopwatch_push_budget_body, args]) }
+      body = budget_body(budget, budget.others)
+      due["#{state}-#{issue.id}"] = lambda {
+        push(user, "budget-#{issue.id}", [title, { id: issue.id }], entry, body: body)
+        notify_assignee(budget, state, user)
+      }
       # Over the estimate already: the "running out" warning would only repeat it
       due["low-#{issue.id}"] ||= -> {} if state == :over
     end
 
+    # "Subject: 1.60 of 2.00 used (80%)." plus who else is on it (people: the others the reader should hear about)
+    def self.budget_body(budget, people)
+      args = { subject: budget.issue.subject, spent: hours_text(budget.spent), estimated: hours_text(budget.estimated),
+               percent: budget.percent.round }
+      body = [[:text_stopwatch_push_budget_body, args]]
+      body << [:text_stopwatch_push_budget_others, { names: people.map(&:name).to_sentence }] if people.any?
+      body
+    end
+
+    # The issue's assignee (each member, for a group) hears once per job that it's running out of time or over,
+    # whoever's timer noticed first, unless they are timing it themselves (they got their own warning).
+    # Remembered in the assignee's preferences with the estimate, so a raised estimate warns again.
+    def self.notify_assignee(budget, state, noticed_by)
+      issue = budget.issue
+      assignee = issue.assigned_to
+      return unless assignee
+
+      timing = [noticed_by, *budget.others]
+      people = assignee.is_a?(Group) ? assignee.users.active.to_a : [assignee]
+      people.each do |person|
+        next if timing.include?(person) || !person.active? || !issue.visible?(person)
+        next unless first_job_notice?(person, "#{issue.id}-#{state}-#{budget.estimated}")
+
+        title = state == :over ? :text_stopwatch_push_job_over : :text_stopwatch_push_job_low
+        push(person, "job-#{issue.id}", [title, { id: issue.id }], nil, body: budget_body(budget, timing),
+                                                                       url: "#{Redmine::Utils.relative_url_root}/issues/#{issue.id}")
+      end
+    end
+
+    # Records a job notice for person; false when they had it already
+    def self.first_job_notice?(person, key)
+      pref = person.pref
+      pref.save! if pref.new_record?
+      pref.with_lock do
+        sent = Array(pref[:stopwatch_job_notices])
+        next false if sent.include?(key)
+
+        pref[:stopwatch_job_notices] = (sent + [key]).last(200)
+        pref.save!
+        true
+      end
+    end
+
     # title and body are a locale key, or [key, arguments]
-    def self.push(user, tag, title, entry, body:)
+    # entry: the time entry the notice is about, for the link (or give url)
+    def self.push(user, tag, title, entry, body:, url: nil)
       ::I18n.with_locale(locale_for(user)) do
         Redmine::Hook.call_hook(:pwa_push, user: user, title: translate(title), body: translate(body),
-                                           url: url_for(entry), tag: "stopwatch-#{tag}",
+                                           url: url || url_for(entry), tag: "stopwatch-#{tag}",
                                            ttl: TTL[tag.sub(/-\d+\z/, '')]&.to_i)
       end
     rescue StandardError => e
       Rails.logger.error "[Stopwatch] Push for user ##{user&.id} failed: #{e.class}: #{e.message}"
     end
 
+    # A locale key, [key, arguments], or a list of those (joined into one text)
     def self.translate(spec)
+      return spec.map { |part| translate(part) }.join(' ') if spec.is_a?(Array) && spec.first.is_a?(Array)
+
       key, args = Array(spec)
       ::I18n.t(key, **(args || {}))
     end
@@ -186,6 +212,7 @@ module Stopwatch
     end
 
     private_class_method :add_heads_up, :add_overtime, :add_budget, :translate, :locale_for, :what, :url_for,
-                         :hours_text, :number, :time_text, :closing_text
+                         :hours_text, :number, :time_text, :closing_text, :budget_body,
+                         :notify_assignee, :first_job_notice?
   end
 end

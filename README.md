@@ -64,7 +64,11 @@ Rick Barrette (2026):
 - **Running out of time warning (December 2026):** an optional setting (percent of the estimate, blank
   for off). For issues estimated over an hour, once that much of the estimate is used (everyone's time on
   the issue), the phone timer bar turns amber with the percent, then red past the estimate, and a push
-  goes at each point.
+  goes at each point. With several people on a job, everyone's running time counts (so the warning comes
+  on time when two people use it up twice as fast), each of them is warned once and told who else is on
+  it, and the bar shows "+1". The issue's assignee (each member, for a group) is told once per job when
+  it's running out of time and when it goes over, unless they're timing it themselves; raising the
+  estimate warns them again.
 
 ## Installation
 

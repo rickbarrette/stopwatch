@@ -97,6 +97,14 @@ window.initStopwatch = function(config){
     var state = budget && budget.state;
     bar.classList.toggle('stopwatch-bar-low', state === 'low');
     bar.classList.toggle('stopwatch-bar-over', state === 'over');
+    // Others timing the same job: "+1", their names on a long press / hover
+    var others = (budget && budget.others) || [];
+    var more = bar.querySelector('.stopwatch-bar-others');
+    if (more) {
+      more.hidden = !others.length;
+      more.textContent = others.length ? '+' + others.length : '';
+      more.title = others.length ? locales.others.replace('%{names}', others.join(', ')) : '';
+    }
     var badge = bar.querySelector('.stopwatch-bar-budget');
     if (badge) {
       badge.hidden = !state;

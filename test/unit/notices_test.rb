@@ -29,7 +29,7 @@ class NoticesTest < ActiveSupport::TestCase
     @user = User.find_by_login('jsmith')
     @issue = Issue.find(1)
     @issue.time_entries.delete_all
-    @issue.update_columns(estimated_hours: 2.0)
+    @issue.update_columns(estimated_hours: 2.0, assigned_to_id: nil)
     @entry = TimeEntry.create!(project: @issue.project, issue: @issue, user: @user, author: @user,
                                spent_on: Date.today, hours: 0.5, activity: TimeEntryActivity.first)
     @settings = Setting.plugin_stopwatch
@@ -164,7 +164,7 @@ class NoticesTest < ActiveSupport::TestCase
   test "the timer's JSON says how much of the estimate is used, for the phone timer bar" do
     start(ago: 70.minutes)
     json = JSON.parse(timer.to_json)
-    assert_equal({ 'percent' => 83, 'state' => 'low' }, json['budget'])
+    assert_equal({ 'percent' => 83, 'state' => 'low', 'others' => [] }, json['budget'])
     Setting.plugin_stopwatch = Setting.plugin_stopwatch.merge('warn_percent' => '')
     assert_nil JSON.parse(timer.to_json)['budget']
   end
@@ -243,6 +243,104 @@ class NoticesTest < ActiveSupport::TestCase
     assert Time.at(timer.send(:data)[:ticked_at]) > 1.minute.ago
   ensure
     User.current = nil
+  end
+
+  # Two people on one job ---------------------------------------------------------------------------------
+
+  # Starts another person's timer on the same issue, `ago` before now
+  def start_other(user, ago:)
+    entry = TimeEntry.create!(project: @issue.project, issue: @issue, user: user, author: user, spent_on: Date.today,
+                              hours: 0, activity: TimeEntryActivity.first)
+    t = Stopwatch::Timer.new(user)
+    t.start entry
+    data = t.send(:data)
+    data[:started_at] = data[:session_started_at] = ago.ago.to_i
+    t.save
+    entry
+  end
+
+  def dave
+    User.find_by_login('dlopper')
+  end
+
+  test "everyone's running time on the job counts, and the bar knows who else is on it" do
+    start(ago: 30.minutes)           # 0.5 + 0.5
+    start_other(dave, ago: 30.minutes) # + 0.5, not saved yet
+    json = JSON.parse(timer.to_json)
+    assert_equal 75, json['budget']['percent']
+    assert_equal [dave.name], json['budget']['others']
+  end
+
+  test "two people on a job get to the warning twice as fast" do
+    travel_to Time.now.change(usec: 0) do
+      start(ago: 30.minutes)
+      start_other(dave, ago: 30.minutes) # 1.5 of 2 hours used, at 2 hours an hour
+      upcoming = Stopwatch::Notices.upcoming(timer)
+      assert_in_delta 3.minutes.from_now, upcoming["low-#{@issue.id}"], 2  # 0.1 h at 2 h/h
+      assert_in_delta 15.minutes.from_now, upcoming["over-#{@issue.id}"], 2
+    end
+  end
+
+  test "each person on the job is warned once, and told who else is on it" do
+    start(ago: 40.minutes)
+    start_other(dave, ago: 40.minutes) # 0.5 + 0.67 + 0.67 = 1.83: 92%
+    tick
+    t = Stopwatch::Timer.new(dave)
+    t.update
+    Stopwatch::Notices.check(t)
+    assert_equal [@user, dave], Catcher.pushes.map { |p| p[:user] }
+    assert_match(/On it: #{dave.name}\.\z/, Catcher.pushes.first[:body])
+    assert_match(/On it: #{@user.name}\.\z/, Catcher.pushes.last[:body])
+  end
+
+  test "the assignee hears once per job, whoever noticed first" do
+    boss = User.find(1)
+    @issue.update_columns(assigned_to_id: boss.id)
+    start(ago: 40.minutes)
+    start_other(dave, ago: 40.minutes)
+    tick
+    t = Stopwatch::Timer.new(dave)
+    t.update
+    Stopwatch::Notices.check(t)
+    job = Catcher.pushes.select { |p| p[:user] == boss }
+    assert_equal 1, job.size
+    assert_equal "Job running out of time: ##{@issue.id}", job.first[:title]
+    assert_equal "stopwatch-job-#{@issue.id}", job.first[:tag]
+    assert_equal "/issues/#{@issue.id}", job.first[:url]
+    assert_match(/On it: #{@user.name} and #{dave.name}\./, job.first[:body])
+  end
+
+  test "the assignee hears again when it goes over, and again if the estimate is raised" do
+    boss = User.find(1)
+    @issue.update_columns(assigned_to_id: boss.id)
+    start(ago: 70.minutes) # 83%
+    tick
+    @entry.update_column(:hours, 2.5)
+    tick
+    assert_equal ["Job running out of time: ##{@issue.id}", "Job over the estimate: ##{@issue.id}"],
+                 Catcher.pushes.select { |p| p[:user] == boss }.map { |p| p[:title] }
+
+    Catcher.pushes = []
+    @issue.update_columns(estimated_hours: 3.5) # 3.67 / 3.5 hours: over again
+    start(ago: 70.minutes)
+    tick
+    assert_equal 1, Catcher.pushes.count { |p| p[:user] == boss }
+  end
+
+  test "an assignee who is timing the job only gets their own warning" do
+    @issue.update_columns(assigned_to_id: @user.id)
+    start(ago: 70.minutes)
+    tick
+    assert_equal ["stopwatch-budget-#{@issue.id}"], tags
+  end
+
+  test "a group assignee: each member hears" do
+    group = Group.create!(lastname: 'Service desk')
+    group.users << User.find(1)
+    @issue.update_columns(assigned_to_id: group.id)
+    start(ago: 70.minutes)
+    tick
+    assert_equal [User.find(1)], Catcher.pushes.select { |p| p[:tag] == "stopwatch-job-#{@issue.id}" }.map { |p| p[:user] }
   end
 end
 

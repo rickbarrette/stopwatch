@@ -285,10 +285,9 @@ module Stopwatch
     # bar turns amber (low) or red (over)
     def budget_summary(entry)
       issue = entry&.issue
-      running = unsaved_hours
-      return nil unless running? && issue&.visible?(user) && (percent = Notices.budget_percent(issue, running))
+      return nil unless running? && issue&.visible?(user) && (budget = JobBudget.for(self))
 
-      { percent: percent.round, state: Notices.budget_state(issue, running) }
+      { percent: budget.percent.round, state: budget.state, others: budget.others.map(&:name) }
     end
 
     def data
