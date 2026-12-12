@@ -8,7 +8,7 @@ A timer left running would log a night or a weekend of hours. The stopwatch stop
 
 ## Notifications
 
-With notifications turned on (see the phone app's Notifications page), the stopwatch also tells you:
+With notifications turned on (see [Notifications](doc:pwa/notifications)), the stopwatch also tells you:
 
 * 15 minutes before closing time or the time limit stops your timer, and when it has stopped;
 * when someone stops your timer from **Running timers**;
