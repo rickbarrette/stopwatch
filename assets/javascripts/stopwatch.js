@@ -16,6 +16,14 @@ window.initStopwatch = function(config){
   var POLL_MS = 60000;
   var TICK_MS = 15000;
 
+  // When the server last answered 401 (signed out), or 0. The page then stops asking by itself: a proxy that counts
+  // 401s (fail2ban) would shut out the whole address. Coming back to the page asks again, at most every 5 minutes,
+  // in case they signed in in another tab.
+  var signedOutAt = 0;
+  var SIGNED_OUT_WAIT = 300000;
+  var mayAsk = function(){ return !signedOutAt || Date.now() - signedOutAt >= SIGNED_OUT_WAIT; };
+  var noteAnswer = function(xhr){ signedOutAt = xhr.status === 401 ? Date.now() : 0; };
+
   // Same output as Redmine's format_hours: "1:05" (minutes setting) or "1.08" / "1,08" (decimal)
   var formatHours = function(hours){
     var minutes = Math.round(hours * 60);
@@ -146,11 +154,13 @@ window.initStopwatch = function(config){
   };
 
   var fetchCurrentTimer = function(successHandler){
+    if (!mayAsk()) return;
     $.ajax(currentTimerUrl, {
       type: 'GET',
       cache: false,
       contentType: 'application/octet-stream', // suppress the ajax-indicator that's bound to ajax events in application.js
-      success: successHandler
+      success: successHandler,
+      complete: noteAnswer
     });
   };
 
@@ -247,6 +257,7 @@ window.initStopwatch = function(config){
 
     var refresh = function(){
       window.clearTimeout(poll);
+      if (!mayAsk()) return;
       $.ajax(url, {
         type: 'GET',
         cache: false,
@@ -257,8 +268,9 @@ window.initStopwatch = function(config){
           html = data.html;
           draw();
         },
-        complete: function(){
-          if (document.visibilityState === 'visible') poll = window.setTimeout(refresh, st.total_rate > 0 ? POLL_MS : 3 * POLL_MS);
+        complete: function(xhr){
+          noteAnswer(xhr);
+          if (!signedOutAt && document.visibilityState === 'visible') poll = window.setTimeout(refresh, st.total_rate > 0 ? POLL_MS : 3 * POLL_MS);
         }
       });
     };
