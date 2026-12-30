@@ -13,7 +13,7 @@ class StopwatchRunningTimersController < StopwatchController
 
     timer = Stopwatch::Timer.new(owner)
     unless timer.running?
-      flash[:warning] = l(:notice_stopwatch_timer_not_running, name: owner.name)
+      flash[:warning] = ERB::Util.h(l(:notice_stopwatch_timer_not_running, name: owner.name))
       return redirect_to stopwatch_running_timers_path
     end
 
@@ -30,7 +30,7 @@ class StopwatchRunningTimersController < StopwatchController
     end
 
     hours = timer.stop_for(at: stop_at, by: User.current)
-    flash[:notice] = l(:notice_stopwatch_timer_stopped_for, name: owner.name, hours: format_hours(hours.to_f))
+    flash[:notice] = ERB::Util.h(l(:notice_stopwatch_timer_stopped_for, name: owner.name, hours: format_hours(hours.to_f)))
     redirect_to stopwatch_running_timers_path
   end
 
